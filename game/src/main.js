@@ -279,6 +279,12 @@ function render(screen) {
       ctx.font = '20px system-ui, sans-serif';
       ctx.fillStyle = '#c8ccd2';
       ctx.fillText('Press P to resume — R restarts the race', VIEW_W / 2, VIEW_H / 2 + 56);
+    } else if (race.phase === 'race') {
+      // Quiet controls hint along the bottom edge, clear of the road.
+      ctx.font = '13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillText('Space handbrake  ·  P pause  ·  R restart  ·  M mute', VIEW_W / 2, VIEW_H - 12);
     }
   }
   if (statusEl) {
