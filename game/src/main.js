@@ -265,9 +265,21 @@ function render(screen) {
       position: race.position,
       raceTime: race.raceTime,
       bestLap: race.bestLap,
-      message: race.message,
+      // The pause overlay shows its own PAUSED label; keep the HUD clear.
+      message: race.phase === 'paused' ? '' : race.message,
       countdown,
     });
+    if (race.phase === 'paused') {
+      ctx.fillStyle = 'rgba(6,8,12,0.45)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.font = 'bold 54px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('PAUSED', VIEW_W / 2, VIEW_H / 2 + 18);
+      ctx.font = '20px system-ui, sans-serif';
+      ctx.fillStyle = '#c8ccd2';
+      ctx.fillText('Press P to resume — R restarts the race', VIEW_W / 2, VIEW_H / 2 + 56);
+    }
   }
   if (statusEl) {
     const extra = shotName
@@ -338,8 +350,13 @@ function handleMenus() {
   }
   if (input.pressedOnce('m', 'M')) audio.toggleMute();
   if (input.pressedOnce('p', 'P')) {
-    if (race.phase === 'race') race.phase = 'paused';
-    else if (race.phase === 'paused') race.phase = 'race';
+    if (race.phase === 'race') {
+      race.phase = 'paused';
+      race.message = 'PAUSED';
+    } else if (race.phase === 'paused') {
+      race.phase = 'race';
+      race.message = '';
+    }
   }
 }
 
