@@ -1,67 +1,69 @@
-// EMBER CIRCUIT — keyboard and mouse. Arrows/WASD drive, Space is the
-// handbrake, P pauses, R restarts, M mutes. Mouse clicks the menu buttons;
-// the canvas reports clicks with game coordinates for the state machine.
+// Keyboard: arrows or WASD to drive, Space to drift, P to pause, R to restart,
+// Enter to confirm, M to mute. One small module, so the world never reads keys
+// directly — it asks here what the driver wants this frame.
 
-export function makeInput(canvas) {
-  const keys = new Set();
-  const input = {
-    keys,
-    click: null,
-    onFirstGesture: null,
-    attach() {
-      window.addEventListener('keydown', (e) => {
-        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
-        if (!e.repeat) {
-          keys.add(e.key.toLowerCase());
-          keys.add(e.code);
-        }
-        if (this.onFirstGesture) this.onFirstGesture();
-      });
-      window.addEventListener('keyup', (e) => {
-        keys.delete(e.key.toLowerCase());
-        keys.delete(e.code);
-      });
-      window.addEventListener('blur', () => keys.clear());
-      canvas.addEventListener('pointerdown', (e) => {
-        const rect = canvas.getBoundingClientRect();
-        this.click = {
-          x: (e.clientX - rect.left) * (canvas.width / rect.width),
-          y: (e.clientY - rect.top) * (canvas.height / rect.height),
-        };
-        if (this.onFirstGesture) this.onFirstGesture();
-      });
+export const ACTION_CONFIRM = 'confirm';
+export const ACTION_PAUSE = 'pause';
+export const ACTION_RESTART = 'restart';
+export const ACTION_MUTE = 'mute';
+
+const KEYMAP = {
+  ArrowUp: 'up',
+  KeyW: 'up',
+  ArrowDown: 'down',
+  KeyS: 'down',
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+  Space: 'drift',
+};
+
+export function createInput() {
+  const held = new Set();
+  const pressed = new Set();
+
+  function onKeyDown(event) {
+    if (event.repeat) return;
+    const action = KEYMAP[event.code];
+    if (action) {
+      held.add(action);
+      pressed.add(action);
+      event.preventDefault();
+      return;
+    }
+    if (event.code === 'Enter') pressed.add(ACTION_CONFIRM);
+    if (event.code === 'KeyP') pressed.add(ACTION_PAUSE);
+    if (event.code === 'KeyR') pressed.add(ACTION_RESTART);
+    if (event.code === 'KeyM') pressed.add(ACTION_MUTE);
+  }
+
+  function onKeyUp(event) {
+    const action = KEYMAP[event.code];
+    if (action) held.delete(action);
+  }
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+
+  return {
+    /** Throttle -1..1, steer -1..1, drift this frame. */
+    drive() {
+      const throttle = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0);
+      const steer = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
+      return { throttle, steer, drift: held.has('drift') };
     },
-    held(...names) {
-      return names.some((n) => keys.has(n));
-    },
-    pressedOnce(...names) {
-      for (const n of names) {
-        if (keys.has(n)) {
-          keys.delete(n);
-          return true;
-        }
+    /** True once when the action key was pressed since the last check. */
+    wasPressed(action) {
+      if (pressed.has(action)) {
+        pressed.delete(action);
+        return true;
       }
       return false;
     },
-    takeClick() {
-      const c = this.click;
-      this.click = null;
-      return c;
+    /** Forget presses (after a screen change, so an old Enter does not skip ahead). */
+    clear() {
+      pressed.clear();
     },
-  };
-  return input;
-}
-
-/** Driving controls from the current key set. */
-export function readDrive(input) {
-  const up = input.held('arrowup', 'w');
-  const down = input.held('arrowdown', 's');
-  const left = input.held('arrowleft', 'a');
-  const right = input.held('arrowright', 'd');
-  return {
-    throttle: up ? 1 : down ? -1 : 0,
-    steer: (left ? -1 : 0) + (right ? 1 : 0),
-    brake: input.held(' ', 'Space', 'shift'),
-    handbrake: input.held(' ', 'Space'),
   };
 }

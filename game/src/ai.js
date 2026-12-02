@@ -1,68 +1,50 @@
-// EMBER CIRCUIT — the rival drivers. Each one chases a point ahead on the
-// racing line, brakes for the corner it can see coming, and carries its own
-// racing line offset and aggression so the field never drives in a train.
-// A gentle rubber band keeps the pack close for a whole race: a rival far
-// behind the player finds a little extra pace, one far ahead eases off.
+// The rivals: each one chases a point ahead on the centreline, steering toward it
+// and easing off for sharp corners. A faster rival when behind and a slower one
+// when ahead (rubber-banding) keeps the pack together, and a little wobble each
+// driver keeps them from driving the same perfect line.
 
-import { PHYSICS } from './config.js';
-import { sampleAt } from './track.js';
-
-/** Per-rival personality, seeded once per race. */
-export function makeDriver(car, rng, skill) {
+/** A fresh rival driver: its own pace, its own wobble, its own line offset. */
+export function createRival(def, random, offset) {
   return {
-    car,
-    lineOffset: (rng() - 0.5) * 52,
-    aggression: 0.86 + rng() * 0.22,
-    skill,
-    wobble: rng() * Math.PI * 2,
+    name: def.name,
+    color: def.color,
+    speedFactor: def.speed,
+    wobble: def.wobble,
+    /** Metres (samples) the driver aims ahead; faster on straights, shorter in corners. */
+    lookAhead: 26,
+    /** Sideways offset from the centreline, so rivals take different lines. */
+    lineOffset: offset,
+    phase: random() * Math.PI * 2,
   };
 }
 
-/** Target speed for the corner ahead: slow early, carry speed through. */
-export function cornerSpeed(track, dist, top) {
-  let worst = 0;
-  for (let d = 90; d <= 420; d += 60) {
-    const s = sampleAt(track, dist + d);
-    worst = Math.max(worst, Math.abs(s.curve));
-  }
-  if (worst < 0.00045) return top;
-  if (worst < 0.0011) return top * 0.74;
-  if (worst < 0.0021) return top * 0.55;
-  return top * 0.38;
-}
-
-function angleDiff(a, b) {
-  let d = a - b;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return d;
-}
-
 /**
- * Drive one rival one step. `playerProgress` is the player's lap distance,
- * used only for the rubber band.
+ * What a rival does this step: { throttle, steer, drift }. `car` is its car,
+ * `track` the circuit, `progress` its race progress in pixels, `leaderProgress`
+ * the leader's, `time` the race clock for the wobble.
  */
-export function driveAi(driver, dt, track, playerProgress, raceTime, pace = 1) {
-  const car = driver.car;
-  const look = 150 + Math.abs(car.speed) * 0.42;
-  const wobble = Math.sin(raceTime * 0.7 + driver.wobble) * 10;
-  const target = sampleAt(track, car.progress + look);
-  const nx = -Math.sin(target.heading);
-  const ny = Math.cos(target.heading);
-  const tx = target.x + nx * (driver.lineOffset + wobble);
-  const ty = target.y + ny * (driver.lineOffset + wobble);
-  const wantHeading = Math.atan2(ty - car.y, tx - car.x);
-  let steer = angleDiff(wantHeading, car.heading) * 2.4;
-  steer = Math.max(-1, Math.min(1, steer));
+export function rivalDrive(rival, car, track, progress, leaderProgress, time) {
+  // Rubber-band: up to 6% faster when a lap behind, 4% slower when ahead.
+  const gap = leaderProgress - progress;
+  const band = Math.max(-0.04, Math.min(0.06, gap / 4000));
+  const pace = rival.speedFactor + band;
 
-  // Rubber band: close the gap when far behind, lift when far ahead.
-  const gap = playerProgress - car.progress;
-  let band = 1;
-  if (gap > 500) band = 1 + PHYSICS.aiRubberBand;
-  else if (gap < -600) band = 1 - PHYSICS.aiRubberBand * 0.7;
+  // Aim at a point ahead, pulled sideways by the driver's own line and wobble.
+  const ahead = Math.round(14 + Math.min(1, Math.abs(car.speed) / 400) * 26);
+  const target = track.ahead(car.sample, ahead);
+  const wobble = Math.sin(time * 1.7 + rival.phase) * rival.wobble * 34;
+  const tx = target.x + -target.ty * (rival.lineOffset + wobble);
+  const ty = target.y + target.tx * (rival.lineOffset + wobble);
+  const want = Math.atan2(ty - car.y, tx - car.x);
+  let diff = want - car.angle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  const steer = Math.max(-1, Math.min(1, diff * 2.4));
 
-  const want = cornerSpeed(track, car.progress, car.spec.top * driver.aggression * band * pace);
-  const throttle = car.speed < want ? 1 : 0;
-  const brake = car.speed > want + 60;
-  return { throttle, steer, brake, handbrake: false };
+  // Brake for a sharp turn ahead: compare the heading now with the heading soon.
+  const soon = track.ahead(car.sample, ahead + 22);
+  const turnAhead = Math.abs(((Math.atan2(soon.ty, soon.tx) - Math.atan2(target.ty, target.tx) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  const corner = turnAhead > 0.5 && Math.abs(car.speed) > 300;
+  const throttle = corner ? 0.25 : pace;
+  return { throttle, steer, drift: false };
 }

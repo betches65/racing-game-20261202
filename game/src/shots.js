@@ -1,86 +1,73 @@
-// EMBER CIRCUIT — screenshot scenes. Each one plays the real race forward
-// from a fresh world for a fixed number of steps, steered by the same AI
-// that drives the rivals, so the frame is what a real race looks like and
-// the same seed always gives the same frame. The cover stops on lap 2 on
-// the main straight, finish line in view, speed high, pack close.
+// The screenshot scenes behind ?shot=cover|race|drift|finish. Each one plays the
+// real rules forward from a fresh race for a fixed number of steps, steered by the
+// same autopilot the rivals use, so the frame is what a real race looks like and
+// the same seed always gives the same frame.
 
 import { STEP } from './config.js';
-import { sampleAt } from './track.js';
-import { driveAi } from './ai.js';
-import { SCREEN_TITLE, SCREEN_PLAY, SCREEN_RESULTS } from './main.js';
+import { createRival, rivalDrive } from './ai.js';
+import { SCREEN_COUNT, SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
-/**
- * Run the race forward until `stop` says the frame is right, then freeze.
- * Returns the screen to draw and a camera focus car.
- */
-export function stageShot(name, race) {
-  const sim = race.sim;
-  if (name === 'start') {
-    // Grid formed, countdown lights on red: the start that feels like a start.
-    race.reset();
-    race.beginCountdown();
-    race.countdownLeft = 2.4;
-    return { screen: SCREEN_PLAY, frozen: true };
-  }
-  if (name === 'drift') {
-    // Hairpin entry, handbrake held: smoke, skid marks, the car sideways.
-    // The hairpin is the eastern loop, nearest the (2560, 980) control point.
-    race.reset();
-    let hairpin = race.track.samples[0];
-    let hairpinD2 = Infinity;
-    for (const s of race.track.samples) {
-      const d2 = (s.x - 2560) * (s.x - 2560) + (s.y - 980) * (s.y - 980);
-      if (d2 < hairpinD2) {
-        hairpinD2 = d2;
-        hairpin = s;
-      }
-    }
-    const car = race.cars[0];
-    const entry = sampleAt(race.track, hairpin.dist - 260);
-    car.x = entry.x;
-    car.y = entry.y;
-    car.heading = entry.heading;
-    car.progress = hairpin.dist - 260;
-    car.speed = 640;
-    race.phase = 'race';
-    for (let i = 0; i < 1.35 / STEP; i += 1) {
-      sim.step(STEP, { throttle: 1, steer: 0.9, brake: false, handbrake: true }, true);
-    }
-    return { screen: SCREEN_PLAY, frozen: true };
-  }
-  if (name === 'finish') {
-    // A whole race, autopilot at the wheel, frozen on the results table.
-    // The player's autopilot runs at 90% pace so the field finishes close.
-    race.reset();
-    race.beginCountdown();
-    race.countdownLeft = 0;
-    race.phase = 'race';
-    let guard = 0;
-    while (!race.cars.every((c) => c.finished) && guard < 600000) {
-      sim.step(STEP, autopilotDrive(race), true);
-      guard += 1;
-    }
-    return { screen: SCREEN_RESULTS, frozen: true };
-  }
-  // Default: 'race' — the cover. Lap 2, main straight, finish line ahead.
-  race.reset();
-  race.beginCountdown();
-  race.countdownLeft = 0;
-  race.phase = 'race';
-  let guard = 0;
-  const lapLen = race.track.length;
-  while (guard < 400000) {
-    sim.step(STEP, autopilotDrive(race), true);
-    const p = race.cars[0];
-    const rel = ((p.progress % lapLen) + lapLen) % lapLen;
-    if (p.lap === 2 && rel > 40 && rel < 160) break;
-    guard += 1;
-  }
-  return { screen: SCREEN_PLAY, frozen: true };
+/** How far into lap 1 the cover scene sits (fraction of the loop). */
+const COVER_PROGRESS = 0.38;
+/** Steps the race scene runs: into lap 2. */
+const RACE_STEPS = 60 * 24;
+/** Steps the finish scene may run: three full laps at most. */
+const FINISH_LIMIT = 60 * 240;
+
+/** Steer the player's car like a rival: chase the centreline ahead. */
+function autopilot(world, track, time) {
+  const car = world.state.cars[0];
+  const driver = { name: 'YOU', color: '#fb923c', speedFactor: 1.0, wobble: 0.02, phase: 0 };
+  return rivalDrive(driver, car, track, world.state.progress[0], Math.max(...world.state.progress), time);
 }
 
-/** The player's autopilot: same racing-line brain as the rivals, at 90% pace. */
-export function autopilotDrive(race) {
-  const driver = race.drivers[0];
-  return driveAi(driver, STEP, race.track, race.cars[0].progress, race.raceTime, 0.9);
+/** Run the world forward `steps` steps with the autopilot driving the player. */
+function runSteps(world, track, steps) {
+  for (let i = 0; i < steps; i += 1) {
+    const drive = autopilot(world, track, world.state.time);
+    world.step(drive, STEP);
+    if (world.state.finished) break;
+  }
+}
+
+/**
+ * Set `world` to the named scene and return what to draw: the screen, the camera
+ * and the best time to show. Any other name is the cover.
+ */
+export function stageShot(name, world, track) {
+  world.reset();
+  if (name === 'race') {
+    runSteps(world, track, RACE_STEPS);
+    return { screen: SCREEN_PLAY, camera: 'follow', best: 0 };
+  }
+  if (name === 'drift') {
+    // Find a sharp corner: the sample whose heading changes most over the next stretch.
+    let corner = 0;
+    let most = 0;
+    for (let i = 0; i < track.count; i += 1) {
+      const a = track.points[i];
+      const b = track.points[(i + 30) % track.count];
+      const turn = Math.abs(((Math.atan2(b.ty, b.tx) - Math.atan2(a.ty, a.tx) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      if (turn > most) {
+        most = turn;
+        corner = i;
+      }
+    }
+    // Drive to just before the corner, then hold drift through it.
+    const target = (corner * 1.0) / track.count;
+    const stepsToCorner = Math.round((target * track.length) / 9);
+    runSteps(world, track, Math.min(stepsToCorner, 60 * 40));
+    for (let i = 0; i < 45; i += 1) {
+      world.step({ throttle: 1, steer: 0.9, drift: true }, STEP);
+    }
+    return { screen: SCREEN_PLAY, camera: 'follow', best: 0 };
+  }
+  if (name === 'finish') {
+    runSteps(world, track, FINISH_LIMIT);
+    return { screen: SCREEN_OVER, camera: 'follow', best: world.state.bestLap };
+  }
+  // Cover: the title screen over a race already under way, whole loop in view.
+  const stepsToCover = Math.round((COVER_PROGRESS * track.length) / 9);
+  runSteps(world, track, stepsToCover);
+  return { screen: SCREEN_TITLE, camera: 'overview', best: 0 };
 }

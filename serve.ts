@@ -1,6 +1,6 @@
-// A tiny static server for game/ (Node 22, standard library only), so the
-// entry can be played locally without a build step:
-// `node serve.ts` serves game/ on http://localhost:8080.
+// A tiny static server for game/ (Node 22, standard library only), so the entry
+// can be played locally without a build step: `node serve.ts` serves game/ on
+// http://localhost:8080. A development convenience, not a web server.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -21,6 +21,15 @@ const MIME: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 createServer((request, response) => {

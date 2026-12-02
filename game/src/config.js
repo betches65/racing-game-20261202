@@ -1,59 +1,77 @@
-// EMBER CIRCUIT — track layout, car roster and tuning constants.
-// One job: the numbers that define how the race plays. No logic lives here.
+// EMBER CIRCUIT — every tuning number and colour in one place.
+// The playfield is a fixed 1280x720 logical area; the renderer scales it to the
+// window, so no rule below depends on the screen size.
 
-export const VIEW_W = 1280;
-export const VIEW_H = 800;
+export const FIELD = { width: 1280, height: 720 };
 
-// World is bigger than the screen; the camera follows the player car.
-export const TRACK_WIDTH = 132;
-export const LAP_COUNT = 3;
-export const CAR_COUNT = 6;
+/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
+export const STEP = 1 / 60;
 
-// Centreline control points (world units). The shape is the memory hook:
-// the start/finish sits on the long, fast top straight, then a kink, a
-// tight eastern hairpin, a dipping S-section, and the north-west sweeper
-// back onto the straight. Corners reward braking early: the hairpin and
-// the S-curves punish anyone who arrives too hot.
-export const TRACK_POINTS = [
-  [1330, 380], // start/finish — fast top straight
-  [1830, 430], // kink
-  [2280, 620], // hairpin approach
-  [2560, 980], // hairpin outer (tightest corner on the lap)
-  [2470, 1380], // hairpin exit
-  [2050, 1520], // S-curve, first flick
-  [1630, 1720], // S-curve, second flick
-  [1150, 1760], // southern dip
-  [700, 1700], // run back toward the straight
-  [340, 1560], // west end
-  [340, 980], // west straight
-  [430, 620], // north-west sweeper
-  [820, 420], // run onto the start/finish straight
-];
+/** A race is this many laps. */
+export const LAPS = 3;
 
-// Six cars, told apart by silhouette and by how they drive. The player car
-// is the crimson wedge; every rival has its own body shape, top speed,
-// acceleration and cornering grip so no two feel alike.
-export const CARS = [
-  { name: 'Ember GT', color: '#e8352c', dark: '#8f130c', accent: '#ffb03a', top: 780, accel: 430, grip: 1.0, length: 46, width: 22, spoiler: true, shape: 'wedge' },
-  { name: 'Comet', color: '#19b8c4', dark: '#0a5d66', accent: '#e8fbff', top: 825, accel: 380, grip: 0.94, length: 52, width: 20, spoiler: true, shape: 'longnose' },
-  { name: 'Boulder', color: '#f2a007', dark: '#7a5200', accent: '#2b2b2b', top: 715, accel: 460, grip: 1.12, length: 44, width: 26, spoiler: false, shape: 'hatch' },
-  { name: 'Wasp', color: '#a3e635', dark: '#4d7c0f', accent: '#1a1a1a', top: 755, accel: 510, grip: 0.9, length: 40, width: 20, spoiler: true, shape: 'dart' },
-  { name: 'Ghost', color: '#8b7cf6', dark: '#453a8f', accent: '#ffffff', top: 795, accel: 410, grip: 1.02, length: 48, width: 22, spoiler: true, shape: 'coupe' },
-  { name: 'Ox', color: '#f97316', dark: '#7c2d12', accent: '#ffe9d6', top: 700, accel: 440, grip: 1.06, length: 50, width: 26, spoiler: false, shape: 'box' },
-];
+/** The road's half width, in pixels. */
+export const ROAD_HALF = 58;
 
-// Arcade physics tuning. Speeds are world units per second; the HUD shows
-// km/h at 0.32 km/h per unit so the fastest cars read ~250 km/h.
-export const PHYSICS = {
-  kmhPerUnit: 0.32,
-  brake: 760,
-  reverseTop: 220,
-  steerRate: 2.55,
-  offTrackDrag: 0.62,
-  wallScrapeLoss: 0.55,
-  driftGrip: 0.42,
-  smokeSpeed: 420,
-  aiRubberBand: 0.06,
+/** Start line sits this far along the centreline (in samples) from sample 0. */
+export const START_SAMPLE = 0;
+
+export const CAR = {
+  length: 34,
+  width: 18,
+  /** Forward acceleration, px/s^2. */
+  accel: 430,
+  /** Braking, px/s^2. */
+  brake: 640,
+  /** Reverse top speed, px/s. */
+  reverseMax: 170,
+  /** Top speed on road, px/s. */
+  topSpeed: 540,
+  /** Top speed off the road, px/s. */
+  offRoadTop: 200,
+  /** Steering rate at full lock, radians per second, scaled by speed. */
+  steerRate: 2.9,
+  /** Grip: how fast velocity aligns to heading (per second). 1 is full grip. */
+  gripRoad: 7.5,
+  gripOffRoad: 3.2,
+  gripDrift: 2.1,
+  /** Drift adds this much extra turn. */
+  driftTurn: 1.35,
+  /** Seconds of boost from a boost pad. */
+  boostTime: 1.1,
+  boostAccel: 620,
 };
 
-export const STEP = 1 / 120;
+/** Boost pads sit at these centreline fractions (0..1), each a short strip. */
+export const BOOST_PADS = [0.22, 0.58, 0.86];
+
+/** Opponents: name, colour, top-speed factor, skill (steering noise). */
+export const RIVALS = [
+  { name: 'VEX', color: '#38bdf8', speed: 0.985, wobble: 0.05 },
+  { name: 'NOVA', color: '#a78bfa', speed: 0.965, wobble: 0.09 },
+  { name: 'ASH', color: '#facc15', speed: 0.945, wobble: 0.13 },
+];
+
+export const PLAYER_COLOR = '#fb923c';
+export const PLAYER_NAME = 'YOU';
+
+export const COLORS = {
+  grass: '#141a12',
+  grassDark: '#10150e',
+  road: '#26262b',
+  roadEdge: '#f97316',
+  roadLine: '#e8e4d8',
+  kerbA: '#ef4444',
+  kerbB: '#f8fafc',
+  startLine: '#f8fafc',
+  ember: '#fb923c',
+  spark: '#fde68a',
+  smoke: '#9ca3af',
+  hudBg: 'rgba(10, 10, 14, 0.72)',
+  hudText: '#f8fafc',
+  hudDim: '#a1a1aa',
+  hudAccent: '#fb923c',
+  title: '#fff7ed',
+};
+
+export const BEST_KEY = 'ember-circuit-best-ms';

@@ -1,13 +1,23 @@
-// Seeded RNG (mulberry32) so screenshot scenes and AI jitter are
-// deterministic: the same seed always stages the same frame.
+// A tiny seeded random generator (mulberry32), so a seed always deals the same race:
+// the same rival behaviour, the same ember drift, the same screenshot every time.
 
-export function makeRng(seed) {
-  let a = seed >>> 0;
-  return function rng() {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+export function createRandom(seed) {
+  let state = seed >>> 0;
+  return function next() {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** A random number in [min, max). */
+export function range(random, min, max) {
+  return min + random() * (max - min);
+}
+
+/** Pick one item from an array. */
+export function pick(random, items) {
+  return items[Math.floor(random() * items.length)];
 }
