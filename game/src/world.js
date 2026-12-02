@@ -33,10 +33,13 @@ export function createWorld(track, random) {
     lapStart: 0,
     cars: [],
     drivers: [],
-    /** Progress in pixels along the loop, per car (distance actually travelled). */
+    /** Progress in pixels along the loop, per car (race distance from the line). */
     progress: [0, 0, 0, 0],
+    /** Distance actually travelled, per car (unwrapped, so the line never resets it). */
     travelled: [0, 0, 0, 0],
     lastSample: [0, 0, 0, 0],
+    /** Distance from each car's grid slot to the start line, in pixels. */
+    startGap: [0, 0, 0, 0],
     nextCheckpoint: [1, 1, 1, 1],
     lapsDone: [0, 0, 0, 0],
     particles: [],
@@ -69,6 +72,8 @@ export function createWorld(track, random) {
     state.progress = [0, 0, 0, 0];
     state.travelled = [0, 0, 0, 0];
     state.lastSample = state.cars.map((car) => car.sample);
+    state.startGap = state.cars.map((car) => track.length - track.progressOf(car.sample));
+    state.progress = state.cars.map((car) => -(track.length - track.progressOf(car.sample)));
     state.nextCheckpoint = [1, 1, 1, 1];
     state.lapsDone = [0, 0, 0, 0];
     return state;
@@ -175,14 +180,15 @@ export function createWorld(track, random) {
           }
         }
       }
-      // Distance travelled: unwrap the sample index so crossing the start line
-      // never drops a car to the back of the order.
+      // Race distance: distance travelled since the grid, minus the slot's gap
+      // to the line — so the stagger counts, and crossing the line never drops
+      // a car to the back of the order.
       let delta = car.sample - state.lastSample[c];
       if (delta > track.count / 2) delta -= track.count;
       if (delta < -track.count / 2) delta += track.count;
       state.travelled[c] += delta * (track.length / track.count);
       state.lastSample[c] = car.sample;
-      state.progress[c] = state.travelled[c];
+      state.progress[c] = state.travelled[c] - state.startGap[c];
     }
 
     stepParticles(dt);

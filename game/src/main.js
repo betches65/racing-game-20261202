@@ -40,6 +40,8 @@ let screen = SCREEN_TITLE;
 let countLeft = COUNT_SECONDS;
 let countClock = 0;
 let lastBeep = COUNT_SECONDS + 1;
+/** True when the race just finished with a new best time. */
+let newBest = false;
 
 function readBest() {
   try {
@@ -63,6 +65,7 @@ function view() {
     camera: screen === SCREEN_TITLE ? 'overview' : 'follow',
     count: countLeft,
     best: readBest(),
+    newBest,
     position: world.playerPosition(),
     track,
     names: NAMES,
@@ -76,6 +79,7 @@ function announce(text) {
 
 function startCountdown() {
   world.reset();
+  newBest = false;
   screen = SCREEN_COUNT;
   countLeft = COUNT_SECONDS;
   countClock = 0;
@@ -126,6 +130,11 @@ if (shot) {
       }
       renderer.draw(world, view());
     } else if (screen === SCREEN_COUNT) {
+      // Enter jumps the lights: straight to GO.
+      if (input.wasPressed(ACTION_CONFIRM)) {
+        countClock = COUNT_SECONDS;
+        lastBeep = 0;
+      }
       countClock += elapsed;
       const left = COUNT_SECONDS - Math.floor(countClock);
       if (left !== lastBeep && left >= 0) {
@@ -158,7 +167,8 @@ if (shot) {
             audio.finish();
             screen = SCREEN_OVER;
             const best = readBest();
-            if (best === 0 || world.state.finishTime < best) saveBest(Math.round(world.state.finishTime * 1000));
+            newBest = best === 0 || world.state.finishTime < best;
+            if (newBest) saveBest(Math.round(world.state.finishTime * 1000));
             announce(`Race over. You finished ${world.playerPosition()}.`);
           }
           remaining -= dt;

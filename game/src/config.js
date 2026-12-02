@@ -8,7 +8,7 @@ export const FIELD = { width: 1280, height: 720 };
 export const STEP = 1 / 60;
 
 /** A race is this many laps. */
-export const LAPS = 3;
+export const LAPS = 4;
 
 /** The road's half width, in pixels. */
 export const ROAD_HALF = 58;
@@ -20,13 +20,13 @@ export const CAR = {
   length: 34,
   width: 18,
   /** Forward acceleration, px/s^2. */
-  accel: 430,
+  accel: 400,
   /** Braking, px/s^2. */
   brake: 640,
   /** Reverse top speed, px/s. */
   reverseMax: 170,
   /** Top speed on road, px/s. */
-  topSpeed: 540,
+  topSpeed: 470,
   /** Top speed off the road, px/s. */
   offRoadTop: 200,
   /** Steering rate at full lock, radians per second, scaled by speed. */

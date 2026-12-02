@@ -308,7 +308,7 @@ export function createRenderer(canvas) {
     ctx.shadowBlur = 0;
     ctx.fillStyle = COLORS.title;
     ctx.font = 'bold 26px system-ui, sans-serif';
-    ctx.fillText('3 laps. 4 cars. One glowing loop.', W / 2, 300);
+    ctx.fillText('4 laps. 4 cars. One glowing loop.', W / 2, 300);
     ctx.fillStyle = COLORS.hudDim;
     ctx.font = '18px system-ui, sans-serif';
     ctx.fillText('Arrow keys / WASD to drive  •  SPACE to drift  •  P pause  •  R restart  •  M mute', W / 2, 350);
@@ -361,6 +361,11 @@ export function createRenderer(canvas) {
     ctx.fillStyle = COLORS.hudDim;
     ctx.font = '20px system-ui, sans-serif';
     ctx.fillText(`Best lap ${fmtTime(s.bestLap)}`, W / 2, 322);
+    if (view.newBest) {
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'bold 24px system-ui, sans-serif';
+      ctx.fillText('NEW BEST RACE!', W / 2, 356);
+    }
     ctx.fillStyle = COLORS.hudAccent;
     ctx.font = 'bold 22px system-ui, sans-serif';
     ctx.fillText('Press R to race again  •  ENTER for the title screen', W / 2, 380);

@@ -7,17 +7,17 @@ import { STEP } from './config.js';
 import { createRival, rivalDrive } from './ai.js';
 import { SCREEN_COUNT, SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
-/** How far into lap 1 the cover scene sits (fraction of the loop). */
-const COVER_PROGRESS = 0.38;
-/** Steps the race scene runs: into lap 2. */
-const RACE_STEPS = 60 * 24;
+/** Steps the cover scene runs: five seconds in, mid lap 1, pack still together. */
+const COVER_STEPS = 60 * 5;
+/** Steps the race scene runs: twelve seconds in, into lap 2. */
+const RACE_STEPS = 60 * 12;
 /** Steps the finish scene may run: three full laps at most. */
 const FINISH_LIMIT = 60 * 240;
 
 /** Steer the player's car like a rival: chase the centreline ahead. */
 function autopilot(world, track, time) {
   const car = world.state.cars[0];
-  const driver = { name: 'YOU', color: '#fb923c', speedFactor: 1.0, wobble: 0.02, phase: 0 };
+  const driver = { name: 'YOU', color: '#fb923c', speedFactor: 1.0, wobble: 0.02, phase: 0, lineOffset: 0 };
   return rivalDrive(driver, car, track, world.state.progress[0], Math.max(...world.state.progress), time);
 }
 
@@ -53,12 +53,14 @@ export function stageShot(name, world, track) {
         corner = i;
       }
     }
-    // Drive to just before the corner, then hold drift through it.
+    // Drive to just before the corner, then drift through it — steering with the
+    // autopilot so the slide stays on the road, smoke and all.
     const target = (corner * 1.0) / track.count;
-    const stepsToCorner = Math.round((target * track.length) / 9);
+    const stepsToCorner = Math.round((target * track.length) / 8);
     runSteps(world, track, Math.min(stepsToCorner, 60 * 40));
-    for (let i = 0; i < 45; i += 1) {
-      world.step({ throttle: 1, steer: 0.9, drift: true }, STEP);
+    for (let i = 0; i < 30; i += 1) {
+      const drive = autopilot(world, track, world.state.time);
+      world.step({ throttle: 1, steer: drive.steer, drift: true }, STEP);
     }
     return { screen: SCREEN_PLAY, camera: 'follow', best: 0 };
   }
@@ -67,7 +69,6 @@ export function stageShot(name, world, track) {
     return { screen: SCREEN_OVER, camera: 'follow', best: world.state.bestLap };
   }
   // Cover: the title screen over a race already under way, whole loop in view.
-  const stepsToCover = Math.round((COVER_PROGRESS * track.length) / 9);
-  runSteps(world, track, stepsToCover);
+  runSteps(world, track, COVER_STEPS);
   return { screen: SCREEN_TITLE, camera: 'overview', best: 0 };
 }
